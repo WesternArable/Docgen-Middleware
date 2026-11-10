@@ -36,18 +36,6 @@ function formatSummedNumber(n) {
   return String(rounded);
 }
 
-const UNSIGNED_LINE_TYPE_SLUGS = new Set([
-  'h_g_c_a_levy',
-  'a_h_d_b_levy',
-  'credit_insurance_levy',
-  'weighbridge',
-]);
-
-function formatLineTypeSum(slug, n) {
-  const displayValue = UNSIGNED_LINE_TYPE_SLUGS.has(slug) ? Math.abs(n) : n;
-  return formatSummedNumber(displayValue);
-}
-
 function numericOrZero(value) {
   const n = parseNumeric(value);
   return n === null ? 0 : n;
@@ -251,13 +239,13 @@ function buildLineTypeSumTags(rows) {
     const slug = lineTypeToTagSlug(lineType);
     if (!slug) continue;
     tags[`invoice_line_type_${slug}_unit_price_sum`] = sums.hadUnitPrice
-      ? formatLineTypeSum(slug, sums.unit_price_sum)
+      ? formatSummedNumber(sums.unit_price_sum)
       : '';
     tags[`invoice_line_type_${slug}_amount_sum`] = sums.hadPreVat
-      ? formatLineTypeSum(slug, sums.pre_vat_total_sum)
+      ? formatSummedNumber(sums.pre_vat_total_sum)
       : '';
     tags[`invoice_line_type_${slug}_vat_sum`] = sums.hadVatAmount
-      ? formatLineTypeSum(slug, sums.vat_amount_sum)
+      ? formatSummedNumber(sums.vat_amount_sum)
       : '';
   }
   mirrorLineTypeSumTags(tags, 'h_g_c_a_levy', 'a_h_d_b_levy');
@@ -344,6 +332,11 @@ async function resolveInvoiceContext(payload, env) {
     (acc, row) => acc + numericOrZero(row.pre_vat_total),
     0
   );
+  const vatAmtTotal = numericOrZero(
+    payload?.sourceData?.Invoice__c?.VAT_Amt_Total__c ?? payload?.sourceData?.VAT_Amt_Total__c
+  );
+  // Total Due on the purchase invoice is Total + Less VAT, not the stored Invoice_Total__c.
+  const recalculatedInvoiceTotal = recalculatedLinesTotal + vatAmtTotal;
   const ignoredCommodityQty = ignoredCommodityQaRows.reduce(
     (acc, row) => acc + numericOrZero(row.quantity),
     0
@@ -373,9 +366,11 @@ async function resolveInvoiceContext(payload, env) {
     other_invoice_line_rows_count: otherInvoiceLineRows.length,
     'Invoice__c.Pre_VAT_Total_Purchase__c': formatSummedNumber(recalculatedPreVatPurchase),
     'Invoice__c.Total_Due_1__c': formatSummedNumber(recalculatedLinesTotal),
+    'Invoice__c.Invoice_Total__c': formatSummedNumber(recalculatedInvoiceTotal),
     'Invoice__c.Tonnage__c': formatSummedNumber(recalculatedTonnage),
     'Invoice.Pre_VAT_Total_Purchase__c': formatSummedNumber(recalculatedPreVatPurchase),
     'Invoice.Total_Due_1__c': formatSummedNumber(recalculatedLinesTotal),
+    'Invoice.Invoice_Total__c': formatSummedNumber(recalculatedInvoiceTotal),
     'Invoice.Tonnage__c': formatSummedNumber(recalculatedTonnage),
     Invoice_Line__c: {
       Haulier__c: { Name: first.haulier_name || '' },
