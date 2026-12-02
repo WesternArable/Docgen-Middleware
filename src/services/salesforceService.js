@@ -2,7 +2,7 @@ const axios = require('axios');
 
 const SF_CONFIG = {
   prod: {
-    authUrl: 'https://login.salesforce.com',
+    authUrl: 'https://business-energy-3294.my.salesforce.com',
     clientId: process.env.SF_PROD_CLIENT_ID,
     clientSecret: process.env.SF_PROD_CLIENT_SECRET,
   },
